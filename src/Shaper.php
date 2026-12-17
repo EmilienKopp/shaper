@@ -85,7 +85,8 @@ final class Shaper
         self::$resolver = new Resolver(self::$faker, self::parser());
     }
 
-    private static function parser(): RuleSpecParser
+    /** The active parser: the dialect that interprets every `#[Shape]` expression. */
+    public static function parser(): RuleSpecParser
     {
         return self::$parser ??= new LaravelRuleSpecParser;
     }

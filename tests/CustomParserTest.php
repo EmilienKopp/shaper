@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Closure;
 use Faker\Generator;
 use Splitstack\Shaper\Contracts\RuleSpecParser;
 use Splitstack\Shaper\LaravelRuleSpecParser;
@@ -23,6 +24,16 @@ it('lets a custom parser replace the Laravel dialect', function (): void {
         public function rules(string $expression, bool $nullable = false): array
         {
             return [];
+        }
+
+        public function predicate(string $expression): Closure
+        {
+            return static fn (mixed $value): bool => $value === 'HELLO';
+        }
+
+        public function message(string $expression): string
+        {
+            return 'must be a shout';
         }
     });
 
