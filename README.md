@@ -83,6 +83,29 @@ Shaper::seed(1234);   // same seed → same objects
 Shaper::seed(null);   // reset
 ```
 
+### A `::fake()` on the class itself
+
+Pull in the `Shapes` trait for an Eloquent-style `::fake()` that shapes an instance of the class, and implement `Shapeable` to type against it.
+
+```php
+use Splitstack\Shaper\Contracts\Shapeable;
+use Splitstack\Shaper\Shape;
+use Splitstack\Shaper\Shapes;
+
+final class Point implements Shapeable
+{
+    use Shapes;
+
+    public function __construct(
+        #[Shape('integer|between:1,5')] public readonly int $x,
+        #[Shape('integer|between:1,5')] public readonly int $y,
+    ) {}
+}
+
+Point::fake();              // Point
+Point::fake(['x' => 42]);   // overrides pass straight through
+```
+
 ## Validation
 
 `Shaper::rules()` returns the rules for a class's `#[Shape]` parameters, keyed by name and ready to merge into a FormRequest. Parameters without a `#[Shape]` get no rule (faking guesses; validation never does).
@@ -100,7 +123,7 @@ A `#[Shape(optional: ...)]` field gets `nullable` prepended automatically.
 ## Attributes
 
 | Attribute | Target | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `#[Shape($rules, $unique, $optional)]` | parameter / property | A field's shape as a pipe-delimited rule string. `unique: true` draws from Faker's `unique()`; `optional: 0..1` is the probability of null and adds `nullable` to the rules. |
 | `#[ShapeList($of, $count)]` | parameter / property | Fakes a native `array` as a list of `$count` nested DTOs/VOs, which a type hint alone cannot express. |
 | `#[ShapeUsing($recipe)]` | class | Hands the whole object to a `Recipe` for cross-field invariants a per-field rule cannot state (e.g. check-in before check-out). |
