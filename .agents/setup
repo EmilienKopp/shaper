@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: PHP with the extensions the suite needs, Composer, and vendor/.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() { echo "==> $1"; SECONDS=0; }
+done_step() { echo "    done in ${SECONDS}s"; }
+
+# php-xml: PHPUnit's DOM/XML; php-zip + unzip: Composer archives; php-pcov: coverage for `pest --mutate`.
+packages=(php-cli php-xml php-mbstring php-zip php-curl php-pcov unzip composer)
+
+step "System packages"
+missing=()
+for pkg in "${packages[@]}"; do
+  dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed" || missing+=("$pkg")
+done
+if ((${#missing[@]})); then
+  echo "    installing: ${missing[*]}"
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+else
+  echo "    all present"
+fi
+done_step
+
+step "Composer dependencies"
+composer install --no-interaction --no-progress --prefer-dist
+done_step
+
+php -v | head -1
