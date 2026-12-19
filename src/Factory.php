@@ -58,6 +58,6 @@ final class Factory
             return $this->resolver->resolve($this->class, $bag);
         }
 
-        return array_map(fn (): object => $this->resolver->resolve($this->class, $bag), range(1, $this->count));
+        return array_map(fn (): object => $this->resolver->resolve($this->class, $bag), array_fill(0, $this->count, null));
     }
 }

@@ -22,11 +22,12 @@
     "fakerphp/faker": "^1.24"
   },
   "require-dev": {
+    "illuminate/translation": "^10.0|^11.0|^12.0|^13.0",
+    "illuminate/validation": "^10.0|^11.0|^12.0|^13.0",
+    "laravel/pint": "^1.30",
     "pestphp/pest": "^3.0",
     "phpstan/phpstan": "^2.2",
-    "laravel/pint": "^1.30",
-    "illuminate/validation": "^10.0|^11.0|^12.0|^13.0",
-    "illuminate/translation": "^10.0|^11.0|^12.0|^13.0"
+    "symfony/uid": "^6.4|^7.0|^8.0"
   },
   "suggest": {
     "illuminate/validation": "To validate with the rules the default LaravelRuleSpecParser yields. Not needed to fake, nor if you supply your own RuleSpecParser."

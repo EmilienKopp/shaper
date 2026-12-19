@@ -6,6 +6,7 @@ namespace Splitstack\Shaper;
 
 use BackedEnum;
 use Faker\Generator;
+use OverflowException;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionNamedType;
@@ -21,6 +22,11 @@ use UnitEnum;
  */
 final class Resolver
 {
+    private const UNIQUE_TRIES = 10000;
+
+    /** @var array<string, array<string, true>> expression => serialized values already returned */
+    private array $unique = [];
+
     public function __construct(
         private readonly Generator $faker,
         private readonly RuleSpecParser $parser,
@@ -80,7 +86,7 @@ final class Resolver
         if ($list = ($param->getAttributes(ShapeList::class)[0] ?? null)) {
             $spec = $list->newInstance();
 
-            return array_map(fn (): object => $this->resolve($spec->of), range(1, $spec->count));
+            return array_map(fn (): object => $this->resolve($spec->of), array_fill(0, $spec->count, null));
         }
 
         if ($shape = ($param->getAttributes(Shape::class)[0] ?? null)) {
@@ -92,9 +98,12 @@ final class Resolver
             return $this->resolveClass($type->getName());
         }
 
-        $byName = $this->byName($param->getName(), $type);
-        if ($byName !== self::MISS) {
-            return $byName;
+        // Every heuristic yields a string, so only a string-like parameter can take one.
+        if ($type === null || in_array($type->getName(), ['string', 'mixed'], true)) {
+            $byName = $this->byName($param->getName());
+            if ($byName !== self::MISS) {
+                return $byName;
+            }
         }
 
         return $this->primitive($type?->getName());
@@ -106,9 +115,23 @@ final class Resolver
             return null;
         }
 
-        $faker = $shape->unique ? $this->faker->unique() : $this->faker;
+        if (! $shape->unique) {
+            return $this->parser->fake($shape->rules, $this->faker);
+        }
 
-        return $this->parser->fake($shape->rules, $faker);
+        // Faker's unique() returns a proxy, not a Generator, so the parser cannot take
+        // it. Deduplicate here instead, per expression, as Faker does per method.
+        for ($try = 0; $try < self::UNIQUE_TRIES; $try++) {
+            $value = $this->parser->fake($shape->rules, $this->faker);
+            $key = serialize($value);
+            if (! isset($this->unique[$shape->rules][$key])) {
+                $this->unique[$shape->rules][$key] = true;
+
+                return $value;
+            }
+        }
+
+        throw new OverflowException("No unique value left for #[Shape('{$shape->rules}')] after ".self::UNIQUE_TRIES.' tries.');
     }
 
     private function resolveClass(string $class): mixed
@@ -136,7 +159,7 @@ final class Resolver
 
     private const MISS = "\0shaper-miss";
 
-    private function byName(string $name, ?ReflectionNamedType $type): mixed
+    private function byName(string $name): mixed
     {
         $name = strtolower($name);
 

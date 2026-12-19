@@ -124,7 +124,7 @@ A `#[Shape(optional: ...)]` field gets `nullable` prepended automatically.
 
 | Attribute | Target | Purpose |
 | --- | --- | --- |
-| `#[Shape($rules, $unique, $optional)]` | parameter / property | A field's shape as a pipe-delimited rule string. `unique: true` draws from Faker's `unique()`; `optional: 0..1` is the probability of null and adds `nullable` to the rules. |
+| `#[Shape($rules, $unique, $optional)]` | parameter / property | A field's shape as a pipe-delimited rule string. `unique: true` never repeats a value for that rule string until the next `Shaper::seed()`, and throws an `OverflowException` once none is left; `optional: 0..1` is the probability of null and adds `nullable` to the rules. |
 | `#[ShapeList($of, $count)]` | parameter / property | Fakes a native `array` as a list of `$count` nested DTOs/VOs, which a type hint alone cannot express. |
 | `#[ShapeUsing($recipe)]` | class | Hands the whole object to a `Recipe` for cross-field invariants a per-field rule cannot state (e.g. check-in before check-out). |
 

@@ -81,8 +81,13 @@ final class Shaper
     public static function seed(?int $seed): void
     {
         self::$faker = FakerFactory::create();
-        self::$faker->seed($seed);
         self::$resolver = new Resolver(self::$faker, self::parser());
+
+        // A Faker Generator reseeds PHP's global generator at random when destroyed,
+        // and it lives in a reference cycle, so that happens whenever the cycle
+        // collector runs. Collect dead ones (like the one just replaced) before seeding.
+        gc_collect_cycles();
+        self::$faker->seed($seed);
     }
 
     /** The active parser: the dialect that interprets every `#[Shape]` expression. */
