@@ -18,7 +18,7 @@ use UnitEnum;
 /**
  * Reflects a class constructor and builds a complete attribute bag by walking the
  * resolution ladder per parameter (override, {@see Shape}, type registry / recurse /
- * enum, name heuristic, primitive fallback), then splats it as named arguments.
+ * enum, primitive fallback), then splats it as named arguments.
  */
 final class Resolver
 {
@@ -98,14 +98,6 @@ final class Resolver
             return $this->resolveClass($type->getName());
         }
 
-        // Every heuristic yields a string, so only a string-like parameter can take one.
-        if ($type === null || in_array($type->getName(), ['string', 'mixed'], true)) {
-            $byName = $this->byName($param->getName());
-            if ($byName !== self::MISS) {
-                return $byName;
-            }
-        }
-
         return $this->primitive($type?->getName());
     }
 
@@ -155,23 +147,6 @@ final class Resolver
         $cases = (new ReflectionEnum($enum))->getCases();
 
         return $cases[$this->faker->numberBetween(0, count($cases) - 1)]->getValue();
-    }
-
-    private const MISS = "\0shaper-miss";
-
-    private function byName(string $name): mixed
-    {
-        $name = strtolower($name);
-
-        return match (true) {
-            (bool) preg_match('/(^|_)e?mail$/', $name) => $this->faker->safeEmail(),
-            (bool) preg_match('/_at$|date|time/', $name) => $this->faker->dateTimeBetween('-1 year', '+1 year')->format('Y-m-d H:i:s'),
-            (bool) preg_match('/(^|_)(uuid|guid|id)$/', $name) => $this->faker->uuid(),
-            (bool) preg_match('/url|uri|link/', $name) => $this->faker->url(),
-            (bool) preg_match('/phone|tel/', $name) => $this->faker->phoneNumber(),
-            (bool) preg_match('/name|title|label/', $name) => $this->faker->words(2, true),
-            default => self::MISS,
-        };
     }
 
     private function primitive(?string $type): mixed

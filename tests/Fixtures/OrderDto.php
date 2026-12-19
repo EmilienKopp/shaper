@@ -11,6 +11,7 @@ final class OrderDto
 {
     /** @param list<Email> $cc */
     public function __construct(
+        #[Shape('uuid')]
         public readonly string $id,
         #[Shape('string|min:3|max:10')]
         public readonly string $code,

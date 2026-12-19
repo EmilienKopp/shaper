@@ -40,28 +40,13 @@ it('assembles a composed DTO', function (): void {
         ->and($order->altEmail)->toBeNull();
 });
 
-it('guesses string fields from their names', function (): void {
+it('fakes an un-annotated string field as a plain string', function (): void {
+    // No #[Shape], no class type: the name is ignored and the primitive fallback runs.
     $dto = Shaper::make(GuessedDto::class);
 
-    expect(filter_var($dto->email, FILTER_VALIDATE_EMAIL))->not->toBeFalse()
-        ->and($dto->created_at)->toMatch('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/')
-        ->and($dto->birthDate)->toMatch('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/')
-        ->and(filter_var($dto->backup_email, FILTER_VALIDATE_EMAIL))->not->toBeFalse()
-        ->and($dto->user_id)->toMatch(UUID)
-        ->and(filter_var($dto->website_url, FILTER_VALIDATE_URL))->not->toBeFalse()
-        ->and($dto->phone)->toMatch('/\d/')
-        ->and(str_word_count($dto->title))->toBe(2);
-});
-
-it('only guesses from a name that matches as a whole word', function (): void {
-    // "paid" ends in "id" but is not an id: it falls through to the primitive.
-    expect(Shaper::make(GuessedDto::class)->paid)->not->toMatch(UUID)
-        ->and(str_word_count(Shaper::make(GuessedDto::class)->paid))->toBe(3);
-});
-
-it('never hands a name guess to a non-string parameter', function (): void {
-    // `int $id` matches the id heuristic, which yields a uuid string.
-    expect(Shaper::make(GuessedDto::class)->id)->toBeInt();
+    expect($dto->email)->toBeString()
+        ->and($dto->title)->toBeString()
+        ->and($dto->created_at)->toBeString();
 });
 
 it('falls back to the parameter type for primitives', function (): void {

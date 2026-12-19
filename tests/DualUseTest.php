@@ -78,8 +78,9 @@ it('exposes a value object Shape as validation rules', function (): void {
 });
 
 it('only exposes rules for #[Shape] parameters', function (): void {
-    // id (heuristic), email (nested VO), status (enum), cc (ShapeList) get no rule.
+    // email (nested VO), status (enum), cc (ShapeList) get no rule.
     expect(Shaper::rules(OrderDto::class))->toBe([
+        'id' => ['uuid'],
         'code' => ['string', 'min:3', 'max:10'],
         'quantity' => ['integer', 'between:1,5'],
         'altEmail' => ['nullable', 'email'],

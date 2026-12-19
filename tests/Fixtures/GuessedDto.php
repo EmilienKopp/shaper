@@ -7,7 +7,7 @@ namespace Splitstack\Shaper\Tests\Fixtures;
 use DateTime;
 use DateTimeImmutable;
 
-/** No attributes: every field resolves through types, name heuristics, or primitives. */
+/** No attributes: every field resolves through its type or the primitive fallback. */
 final class GuessedDto
 {
     /** @param array<mixed> $tags */
