@@ -6,16 +6,23 @@ namespace Splitstack\Shaper;
 
 use Closure;
 use Faker\Generator;
+use Illuminate\Translation\ArrayLoader;
+use Illuminate\Translation\Translator;
+use Illuminate\Validation\Factory as ValidatorFactory;
 use Splitstack\Shaper\Contracts\RuleSpecParser;
 
 /**
  * The default {@see RuleSpecParser}: a `#[Shape]` expression is a pipe-delimited
- * Laravel rule string. {@see rules()} hands the tokens straight to the validator;
- * {@see fake()} interprets them into a conforming value. Depends only on Faker, so
- * the whole package runs without Laravel when a custom parser replaces this one.
+ * Laravel rule string. {@see rules()} hands the tokens straight to the validator and
+ * {@see predicate()} runs them through a real `illuminate/validation` validator.
+ * {@see fake()} interprets them into a conforming value, the one job Laravel
+ * has no API for. Swap it via `Shaper::using()`
+ * for a dialect with no Laravel coupling.
  */
 final class LaravelRuleSpecParser implements RuleSpecParser
 {
+    private ?ValidatorFactory $validators = null;
+
     public function fake(string $expression, Generator $faker): mixed
     {
         return $this->generate($this->tokens($expression), $faker);
@@ -38,22 +45,11 @@ final class LaravelRuleSpecParser implements RuleSpecParser
 
     public function predicate(string $expression): Closure
     {
-        $t = $this->tokens($expression);
-        $nullable = isset($t['nullable']);
+        $validators = $this->validators();
 
-        return function (mixed $value) use ($t, $nullable): bool {
-            if ($value === null) {
-                return $nullable;
-            }
-
-            foreach ($t as $name => $args) {
-                if (! $this->checkRule($name, $args, $value)) {
-                    return false;
-                }
-            }
-
-            return true;
-        };
+        return static fn (mixed $value): bool => $validators
+            ->make(['value' => $value], ['value' => $expression])
+            ->passes();
     }
 
     public function message(string $expression): string
@@ -69,50 +65,10 @@ final class LaravelRuleSpecParser implements RuleSpecParser
         return $phrases === [] ? 'is invalid' : implode(' and ', $phrases);
     }
 
-    /** @param list<string> $args */
-    private function checkRule(string $name, array $args, mixed $value): bool
+    /** A real Laravel validator, translator-backed and cached for reuse. */
+    private function validators(): ValidatorFactory
     {
-        return match ($name) {
-            'nullable', 'date_format' => true,
-            'string' => is_string($value),
-            'integer', 'int' => is_int($value) || (is_string($value) && (bool) preg_match('/^-?\d+$/', $value)),
-            'numeric' => is_int($value) || is_float($value) || (is_string($value) && is_numeric($value)),
-            'boolean' => is_bool($value) || in_array($value, [0, 1, '0', '1'], true),
-            'array' => is_array($value),
-            'email' => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
-            'url' => is_string($value) && filter_var($value, FILTER_VALIDATE_URL) !== false,
-            'ip', 'ipv4' => is_string($value) && filter_var($value, FILTER_VALIDATE_IP) !== false,
-            'uuid' => is_string($value) && (bool) preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value),
-            'ulid' => is_string($value) && (bool) preg_match('/^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{26}$/i', $value),
-            'date' => is_string($value) && strtotime($value) !== false,
-            'alpha_num' => is_string($value) && ctype_alnum($value),
-            'digits' => is_string($value) || is_int($value) ? (bool) preg_match('/^\d{'.(int) ($args[0] ?? 0).'}$/', (string) $value) : false,
-            'in' => in_array((string) $value, $args, true),
-            'min' => $this->size($value) >= (float) ($args[0] ?? 0),
-            'max' => $this->size($value) <= (float) ($args[0] ?? 0),
-            'size' => $this->size($value) === (float) ($args[0] ?? 0),
-            'between' => $this->size($value) >= (float) ($args[0] ?? 0) && $this->size($value) <= (float) ($args[1] ?? 0),
-            default => true,
-        };
-    }
-
-    /**
-     * Laravel's notion of size: the number itself for a numeric value, the element
-     * count for an array, the character length for a string.
-     */
-    private function size(mixed $value): float
-    {
-        if (is_int($value) || is_float($value)) {
-            return (float) $value;
-        }
-        if (is_array($value)) {
-            return (float) count($value);
-        }
-        if (is_string($value) && is_numeric($value)) {
-            return (float) $value;
-        }
-
-        return (float) mb_strlen((string) $value);
+        return $this->validators ??= new ValidatorFactory(new Translator(new ArrayLoader, 'en'));
     }
 
     /** @param list<string> $args */
@@ -131,12 +87,12 @@ final class LaravelRuleSpecParser implements RuleSpecParser
             'ulid' => 'must be a valid ULID',
             'date', 'date_format' => 'must be a valid date',
             'alpha_num' => 'must be alphanumeric',
-            'digits' => 'must be '.(int) ($args[0] ?? 0).' digits',
+            'digits' => sprintf('must be %s digits', $args[0] ?? 0),
             'in' => 'must be one of: '.implode(', ', $args),
             'min' => 'must be at least '.($args[0] ?? 0),
             'max' => 'must not be greater than '.($args[0] ?? 0),
             'size' => 'must be '.($args[0] ?? 0),
-            'between' => 'must be between '.($args[0] ?? 0).' and '.($args[1] ?? 0),
+            'between' => sprintf('must be between %s and %s', $args[0] ?? 0, $args[1] ?? 0),
             default => null,
         };
     }

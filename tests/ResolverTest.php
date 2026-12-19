@@ -104,18 +104,19 @@ it('never nulls at optional 0, always nulls at 1, and does both in between', fun
         ->and(Shaper::make(OrderDto::class)->altEmail)->toBeNull();
 });
 
-it('never repeats a unique value and fails loudly once the pool runs dry', function (): void {
-    $letters = array_map(fn (): string => Shaper::make(EdgeShapes::class)->letter, range(1, 3));
+it('never repeats a unique value within a batch and fails loudly once the pool runs dry', function (): void {
+    $letters = array_column(Shaper::factory(EdgeShapes::class)->count(3)->make(), 'letter');
 
     expect($letters)->toEqualCanonicalizing(['a', 'b', 'c'])
-        ->and(fn () => Shaper::make(EdgeShapes::class))->toThrow(OverflowException::class, "#[Shape('in:a,b,c')]");
+        ->and(fn () => Shaper::factory(EdgeShapes::class)->count(4)->make())
+        ->toThrow(OverflowException::class, "#[Shape('in:a,b,c')]");
 });
 
-it('forgets unique values on reseed', function (): void {
-    Shaper::factory(EdgeShapes::class)->count(3)->make();
-    Shaper::seed(null);
+it('scopes unique memory to one batch, so separate makes start fresh', function (): void {
+    // The pool only has a, b, c; three separate makes each draw without exhausting it.
+    $letters = array_map(fn (): string => Shaper::make(EdgeShapes::class)->letter, range(1, 3));
 
-    expect(Shaper::make(EdgeShapes::class)->letter)->toBeIn(['a', 'b', 'c']);
+    expect($letters)->each->toBeIn(['a', 'b', 'c']);
 });
 
 it('lets overrides win over every other layer', function (): void {

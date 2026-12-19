@@ -24,8 +24,17 @@ final class Resolver
 {
     private const UNIQUE_TRIES = 10000;
 
-    /** @var array<string, array<string, true>> expression => serialized values already returned */
+    /**
+     * The unique-value memory for the generation currently in flight. Scoped to one
+     * {@see resolve()} / {@see resolveMany()} call so a batch never repeats a value,
+     * yet it is released the moment that call returns.
+     *
+     * @var array<string, array<string, true>> expression => values already returned
+     */
     private array $unique = [];
+
+    /** Depth of the {@see resolve()} / {@see resolveMany()} call currently open. */
+    private int $depth = 0;
 
     public function __construct(
         private readonly Generator $faker,
@@ -38,6 +47,52 @@ final class Resolver
      * @param  array<string, mixed>  $overrides
      */
     public function resolve(string $class, array $overrides = []): object
+    {
+        return $this->inUniqueScope(fn (): object => $this->build($class, $overrides));
+    }
+
+    /**
+     * Build $count instances in one unique scope, so `unique: true` fields stay
+     * distinct across the whole batch.
+     *
+     * @param  class-string  $class
+     * @param  array<string, mixed>  $overrides
+     * @return list<object>
+     */
+    public function resolveMany(string $class, int $count, array $overrides = []): array
+    {
+        return $this->inUniqueScope(fn (): array => array_map(
+            fn (): object => $this->build($class, $overrides),
+            array_fill(0, $count, null),
+        ));
+    }
+
+    /**
+     * Run $generate with a unique-value memory active (a nested call inherits its
+     * caller's) and release it once the outermost call returns.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $generate
+     * @return T
+     */
+    private function inUniqueScope(callable $generate): mixed
+    {
+        $this->depth++;
+        try {
+            return $generate();
+        } finally {
+            if (--$this->depth === 0) {
+                $this->unique = [];
+            }
+        }
+    }
+
+    /**
+     * @param  class-string  $class
+     * @param  array<string, mixed>  $overrides
+     */
+    private function build(string $class, array $overrides = []): object
     {
         $ref = new ReflectionClass($class);
 
@@ -86,7 +141,7 @@ final class Resolver
         if ($list = ($param->getAttributes(ShapeList::class)[0] ?? null)) {
             $spec = $list->newInstance();
 
-            return array_map(fn (): object => $this->resolve($spec->of), array_fill(0, $spec->count, null));
+            return array_map(fn (): object => $this->build($spec->of), array_fill(0, $spec->count, null));
         }
 
         if ($shape = ($param->getAttributes(Shape::class)[0] ?? null)) {
@@ -112,7 +167,7 @@ final class Resolver
         }
 
         // Faker's unique() returns a proxy, not a Generator, so the parser cannot take
-        // it. Deduplicate here instead, per expression, as Faker does per method.
+        // it. Deduplicate here instead, per expression, against the active batch's memory.
         for ($try = 0; $try < self::UNIQUE_TRIES; $try++) {
             $value = $this->parser->fake($shape->rules, $this->faker);
             $key = serialize($value);
@@ -138,7 +193,7 @@ final class Resolver
         }
 
         /** @var class-string $class */
-        return $this->resolve($class);
+        return $this->build($class);
     }
 
     /** @param class-string<UnitEnum> $enum */

@@ -18,19 +18,20 @@
     }
   ],
   "require": {
-    "php": "^8.2",
-    "fakerphp/faker": "^1.24"
+    "php": "^8.3",
+    "fakerphp/faker": "^1.24",
+    "illuminate/translation": "^10.0|^11.0|^12.0|^13.0",
+    "illuminate/validation": "^10.0|^11.0|^12.0|^13.0"
   },
   "require-dev": {
-    "illuminate/translation": "^10.0|^11.0|^12.0|^13.0",
-    "illuminate/validation": "^10.0|^11.0|^12.0|^13.0",
     "laravel/pint": "^1.30",
     "pestphp/pest": "^3.0",
     "phpstan/phpstan": "^2.2",
     "symfony/uid": "^6.4|^7.0|^8.0"
   },
   "suggest": {
-    "illuminate/validation": "To validate with the rules the default LaravelRuleSpecParser yields. Not needed to fake, nor if you supply your own RuleSpecParser."
+    "symfony/uid": "To validate the `ulid` rule: Laravel's ulid validator requires it.",
+    "splitstack/shaper-invariants": "Enforce #[Shape] declarations as runtime invariants and property-test DTOs against them."
   },
   "autoload": {
     "psr-4": {

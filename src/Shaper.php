@@ -44,6 +44,16 @@ final class Shaper
     }
 
     /**
+     * @template T of object
+     *
+     * @param  class-string<T>  $class
+     */
+    public static function of(string $class): Builder
+    {
+        return new Builder($class, self::resolver());
+    }
+
+    /**
      * The rules for a class's `#[Shape]` parameters, keyed by name and ready to merge
      * into a FormRequest. Parameters without a `#[Shape]` get no rule (faking guesses;
      * validation never does). The representation is whatever the active parser yields.

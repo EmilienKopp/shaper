@@ -31,7 +31,6 @@ it('accepts a value on the edge of the shape and rejects one just past it', func
     'digits too short' => ['digits:4', '0123', '123'],
     'digits too long' => ['digits:4', 1234, '12345'],
     'digits non-digit' => ['digits:4', '1234', '12a4'],
-    'digits not a float' => ['digits:4', '1234', 1234.0],
     'numeric string sized by value' => ['integer|max:10', '10', '11'],
     'in' => ['in:a,b,c', 'c', 'd'],
     'in compares as strings' => ['in:1,2', 2, 3],
@@ -69,8 +68,13 @@ it('treats null per the nullable token', function (): void {
         ->and($this->parser->predicate('nullable|email')('nope'))->toBeFalse();
 });
 
-it('ignores rules it does not model', function (): void {
-    expect($this->parser->predicate('required|confirmed')('anything'))->toBeTrue();
+it('runs the real Laravel validator, enforcing even rules fake() cannot produce', function (): void {
+    expect($this->parser->predicate('required')('present'))->toBeTrue()
+        ->and($this->parser->predicate('confirmed')('lonely'))->toBeFalse();
+});
+
+it('throws on a rule Laravel does not define, rather than silently passing', function (): void {
+    expect(fn () => $this->parser->predicate('bogus_rule')('x'))->toThrow(BadMethodCallException::class);
 });
 
 it('describes the shape in a human message', function (): void {

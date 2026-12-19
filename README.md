@@ -25,7 +25,7 @@ The faked value passes the rules the same `#[Shape]` yields. That is the one con
 composer require splitstack/shaper
 ```
 
-Requires PHP 8.2+ and `fakerphp/faker`. Laravel is optional: you only need `illuminate/validation` if you want to validate with the rules the default parser produces. Faking has no Laravel dependency.
+Requires PHP 8.3+. The default parser speaks real Laravel validation, so it pulls in `illuminate/validation`; faking itself leans only on `fakerphp/faker`. Swap the parser via `Shaper::using()` for a dialect with no Laravel coupling.
 
 ## Faking
 
@@ -124,7 +124,7 @@ A `#[Shape(optional: ...)]` field gets `nullable` prepended automatically.
 
 | Attribute | Target | Purpose |
 | --- | --- | --- |
-| `#[Shape($rules, $unique, $optional)]` | parameter / property | A field's shape as a pipe-delimited rule string. `unique: true` never repeats a value for that rule string until the next `Shaper::seed()`, and throws an `OverflowException` once none is left; `optional: 0..1` is the probability of null and adds `nullable` to the rules. |
+| `#[Shape($rules, $unique, $optional)]` | parameter / property | A field's shape as a pipe-delimited rule string. `unique: true` never repeats a value for that rule string within one `make()` or factory batch, and throws an `OverflowException` once none is left; `optional: 0..1` is the probability of null and adds `nullable` to the rules. |
 | `#[ShapeList($of, $count)]` | parameter / property | Fakes a native `array` as a list of `$count` nested DTOs/VOs, which a type hint alone cannot express. |
 | `#[ShapeUsing($recipe)]` | class | Hands the whole object to a `Recipe` for cross-field invariants a per-field rule cannot state (e.g. check-in before check-out). |
 
@@ -163,7 +163,7 @@ The default parser understands the common faking-relevant rules: `in:`, `boolean
 
 ## Custom dialects
 
-The package core depends only on the `RuleSpecParser` contract, which interprets a `#[Shape]` expression in both directions (`fake()` and `rules()`). The default `LaravelRuleSpecParser` speaks Laravel syntax; swap in your own to use a different dialect, or one with no Laravel coupling at all.
+The package core depends only on the `RuleSpecParser` contract, which interprets a `#[Shape]` expression in every direction (`fake()`, `rules()`, `predicate()`, `message()`). The default `LaravelRuleSpecParser` runs the real Laravel validator for `predicate()`, so its semantics are Laravel's own; swap in your own to use a different dialect, or one with no Laravel coupling at all.
 
 ```php
 Shaper::using(new MyParser);
@@ -172,6 +172,10 @@ Shaper::using(new MyParser);
 ## Faking types you cannot annotate
 
 Built-ins and third-party classes resolve through a `TypeRegistry`. `DateTime`, `DateTimeImmutable`, and (if present) `Carbon`/`CarbonImmutable` are registered out of the box.
+
+## Related
+
+[`splitstack/shaper-invariants`](https://github.com/EmilienKopp/shaper-invariants) composes Shaper with [`splitstack/invariants`](https://github.com/EmilienKopp/invariants): it enforces `#[Shape]` declarations as runtime invariants on live objects and property-tests DTOs by faking many instances and asserting each against both its shapes and its domain rules. Optional; install it only if you want runtime enforcement on top of faking and validation.
 
 ## Development
 
